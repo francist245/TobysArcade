@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+build/
+dist/
+*.spec
+*.exe
+
+.env
+venv/
+.venv/
+ENV/
+
+# Runtime high-score save file (per-machine, regenerated on first play)
+arcade_scores.json
