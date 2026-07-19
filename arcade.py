@@ -250,10 +250,13 @@ class SnakeGame:
         self.move_timer = 0.0
         self.move_interval = 0.14
         self.alive = True
+        self.won = False
         self.game_over_reported = False
 
     def _spawn_food(self):
         occupied = set(self.snake)
+        if len(occupied) >= self.cols * self.rows:
+            return None
         while True:
             p = (random.randrange(self.cols), random.randrange(self.rows))
             if p not in occupied:
@@ -282,15 +285,22 @@ class SnakeGame:
         hx, hy = self.snake[0]
         dx, dy = self.direction
         nx, ny = hx + dx, hy + dy
-        if not (0 <= nx < self.cols and 0 <= ny < self.rows) or (nx, ny) in self.snake:
+        next_cell = (nx, ny)
+        grow = next_cell == self.food
+        hits_self = next_cell in self.snake and (grow or next_cell != self.snake[-1])
+        if not (0 <= nx < self.cols and 0 <= ny < self.rows) or hits_self:
             self.alive = False
             play("die")
             return
-        self.snake.insert(0, (nx, ny))
-        if (nx, ny) == self.food:
+        self.snake.insert(0, next_cell)
+        if grow:
             self.score += 10
             play("eat")
             self.food = self._spawn_food()
+            if self.food is None:
+                self.alive = False
+                self.won = True
+                return
             self.move_interval = max(0.06, self.move_interval - 0.003)
         else:
             self.snake.pop()
@@ -307,15 +317,18 @@ class SnakeGame:
             py = self.MARGIN_TOP + gy * self.CELL
             col = GREEN if i > 0 else CYAN
             pygame.draw.rect(surface, col, (px + 1, py + 1, self.CELL - 2, self.CELL - 2), border_radius=5)
-        fx, fy = self.food
-        pygame.draw.circle(surface, RED, (fx * self.CELL + self.CELL // 2,
-                                          self.MARGIN_TOP + fy * self.CELL + self.CELL // 2), self.CELL // 2 - 3)
+        if self.food is not None:
+            fx, fy = self.food
+            pygame.draw.circle(surface, RED, (fx * self.CELL + self.CELL // 2,
+                                              self.MARGIN_TOP + fy * self.CELL + self.CELL // 2), self.CELL // 2 - 3)
         if not self.alive:
             if not self.game_over_reported:
                 record_score(self.ID, self.score)
-                play("gameover")
+                play("select" if self.won else "gameover")
                 self.game_over_reported = True
-            draw_game_over_overlay(surface, self.score, HIGH_SCORES.get(self.ID, 0))
+            draw_game_over_overlay(surface, self.score, HIGH_SCORES.get(self.ID, 0),
+                                   label="YOU WIN!" if self.won else "GAME OVER",
+                                   label_color=GREEN if self.won else RED)
 
 
 # ========================================================================= #
@@ -685,11 +698,11 @@ class PongGame:
 # ========================================================================= #
 # Shared game-over overlays
 # ========================================================================= #
-def draw_game_over_overlay(surface, score, best):
+def draw_game_over_overlay(surface, score, best, label="GAME OVER", label_color=RED):
     overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
     overlay.fill((0, 0, 0, 170))
     surface.blit(overlay, (0, 0))
-    draw_glow_text(surface, "GAME OVER", font_big, RED, WIDTH // 2, HEIGHT // 2 - 60)
+    draw_glow_text(surface, label, font_big, label_color, WIDTH // 2, HEIGHT // 2 - 60)
     is_best = score >= best and score > 0
     txt = font_med.render(f"Score: {score}" + ("  NEW BEST!" if is_best else f"   Best: {best}"), True,
                           YELLOW if is_best else WHITE)
